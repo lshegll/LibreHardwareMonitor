@@ -505,9 +505,9 @@ public abstract class EmbeddedController : Hardware
             // Values returned are fan speed percentages (0-100).
             BoardFamily.AsusLaptop, new Dictionary<ECSensor, EmbeddedControllerSource>
             {
-                { ECSensor.FanLaptopCPU, new EmbeddedControllerSource("CPU Fan", SensorType.Level, 0x0013) },
-                { ECSensor.FanLaptopGPU, new EmbeddedControllerSource("GPU Fan", SensorType.Level, 0x0014) },
-                { ECSensor.FanLaptopMid, new EmbeddedControllerSource("Mid Fan", SensorType.Level, 0x0031) }
+                { ECSensor.FanLaptopCPU, new EmbeddedControllerSource("CPU Fan", SensorType.Control, 0x0013) },
+                { ECSensor.FanLaptopGPU, new EmbeddedControllerSource("GPU Fan", SensorType.Control, 0x0014) },
+                { ECSensor.FanLaptopMid, new EmbeddedControllerSource("Mid Fan", SensorType.Control, 0x0031) }
             }
         }
     };
