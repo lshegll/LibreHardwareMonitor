@@ -43,6 +43,7 @@ internal sealed class NvidiaGpu : GenericGpu
     private readonly Sensor _pcieThroughputTx;
     private readonly Sensor[] _powers;
     private readonly Sensor _powerUsage;
+    private readonly float? _powerLimitWatts;
     private readonly Sensor _coreVoltage;
     private readonly Sensor[] _temperatures;
     private readonly uint _thermalSensorsMask;
@@ -348,6 +349,10 @@ internal sealed class NvidiaGpu : GenericGpu
             if (_nvmlDevice.HasValue)
             {
                 _powerUsage = new Sensor("GPU Package", 0, SensorType.Power, this, settings);
+
+                uint? enforcedPowerLimit = NvidiaML.NvmlDeviceGetEnforcedPowerLimit(_nvmlDevice.Value);
+                if (enforcedPowerLimit.HasValue && enforcedPowerLimit.Value > 0)
+                    _powerLimitWatts = enforcedPowerLimit.Value / 1000f;
 
                 _pcieThroughputRx = new Sensor("GPU PCIe Rx", 0, SensorType.Throughput, this, settings);
                 _pcieThroughputTx = new Sensor("GPU PCIe Tx", 1, SensorType.Throughput, this, settings);
@@ -755,8 +760,15 @@ internal sealed class NvidiaGpu : GenericGpu
                 int? result = NvidiaML.NvmlDeviceGetPowerUsage(_nvmlDevice.Value);
                 if (result.HasValue)
                 {
-                    _powerUsage.Value = result.Value / 1000f;
-                    ActivateSensor(_powerUsage);
+                    float watts = result.Value / 1000f;
+
+                    // Discard impossible power readings that occur during GPU power state transitions
+                    // on hybrid GPU laptops (e.g., ASUS ROG with NVIDIA Optimus).
+                    if (watts >= 0 && (_powerLimitWatts == null || watts <= _powerLimitWatts.Value * 1.5f))
+                    {
+                        _powerUsage.Value = watts;
+                        ActivateSensor(_powerUsage);
+                    }
                 }
 
                 // In MB/s, throughput sensors are passed as in KB/s.

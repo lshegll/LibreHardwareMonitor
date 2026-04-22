@@ -22,6 +22,12 @@ public abstract class EmbeddedController : Hardware
         new (Model.ROG_CROSSHAIR_X870E_DARK_HERO,
             BoardFamily.Amd800,
             ECSensor.TempTSensor),
+        // ASUS Laptops (ATKACPI fan monitoring)
+        new(Model.ROG_ZEPHYRUS_G14_GA402XZ,
+            BoardFamily.AsusLaptop,
+            ECSensor.FanLaptopCPU,
+            ECSensor.FanLaptopGPU,
+            ECSensor.FanLaptopMid),
         new (Model.TUF_GAMING_X870_PLUS_WIFI,
             BoardFamily.Amd800,
             ECSensor.TempVrm,
@@ -492,6 +498,17 @@ public abstract class EmbeddedController : Hardware
                 { ECSensor.TempWaterOut, new EmbeddedControllerSource("Water Out", SensorType.Temperature, 0x0101, blank: -40) },
                 { ECSensor.FanWaterFlow, new EmbeddedControllerSource("Water Flow", SensorType.Flow, 0x00be, 2, factor: 1.0f / 42f * 60f) } // todo: need validation for this calculation
             }
+        },
+        {
+            // ASUS laptop fans via ATKACPI driver.
+            // Register addresses are the lower 16 bits of ATKACPI device IDs (0x00110000 | register).
+            // Values returned are fan speed percentages (0-100).
+            BoardFamily.AsusLaptop, new Dictionary<ECSensor, EmbeddedControllerSource>
+            {
+                { ECSensor.FanLaptopCPU, new EmbeddedControllerSource("CPU Fan", SensorType.Control, 0x0013) },
+                { ECSensor.FanLaptopGPU, new EmbeddedControllerSource("GPU Fan", SensorType.Control, 0x0014) },
+                { ECSensor.FanLaptopMid, new EmbeddedControllerSource("Mid Fan", SensorType.Control, 0x0031) }
+            }
         }
     };
 
@@ -553,6 +570,15 @@ public abstract class EmbeddedController : Hardware
         }
 
         IEnumerable<EmbeddedControllerSource> sources = board.Sensors.Select(ecs => _knownSensors[board.Family][ecs]);
+
+        if (board.Family == BoardFamily.AsusLaptop)
+        {
+            return Environment.OSVersion.Platform switch
+            {
+                PlatformID.Win32NT => new AtkacpiEmbeddedController(sources, settings),
+                _ => null
+            };
+        }
 
         return Environment.OSVersion.Platform switch
         {
@@ -700,6 +726,15 @@ public abstract class EmbeddedController : Hardware
 
         /// <summary>Water block temperature sensor reading [℃]</summary>
         TempWaterBlockIn,
+        /// <summary>Laptop CPU fan [%] via ATKACPI</summary>
+        FanLaptopCPU,
+
+        /// <summary>Laptop GPU fan [%] via ATKACPI</summary>
+        FanLaptopGPU,
+
+        /// <summary>Laptop Mid/System fan [%] via ATKACPI</summary>
+        FanLaptopMid,
+
         Max
     }
 
@@ -714,7 +749,8 @@ public abstract class EmbeddedController : Hardware
         Intel400,
         Intel600,
         Intel700,
-        CrOS
+        CrOS,
+        AsusLaptop
     }
 
     private struct BoardInfo

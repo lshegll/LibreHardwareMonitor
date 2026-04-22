@@ -24,6 +24,7 @@ internal static class NvidiaML
     private static WindowsNvmlDeviceGetPcieThroughputDelegate _windowsNvmlDeviceGetPcieThroughputDelegate;
     private static WindowsNvmlDeviceGetPciInfo _windowsNvmlDeviceGetPciInfo;
     private static WindowsNvmlGetPowerUsageDelegate _windowsNvmlDeviceGetPowerUsage;
+    private static WindowsNvmlGetPowerLimitDelegate _windowsNvmlDeviceGetEnforcedPowerLimit;
     private static WindowsNvmlDelegate _windowsNvmlInit;
     private static WindowsNvmlDelegate _windowsNvmlShutdown;
 
@@ -236,6 +237,10 @@ internal static class NvidiaML
         else
             return false;
 
+        IntPtr nvmlGetEnforcedPowerLimit = PInvoke.GetProcAddress(_windowsDll, "nvmlDeviceGetEnforcedPowerLimit");
+        if (nvmlGetEnforcedPowerLimit != IntPtr.Zero)
+            _windowsNvmlDeviceGetEnforcedPowerLimit = (WindowsNvmlGetPowerLimitDelegate)Marshal.GetDelegateForFunctionPointer(nvmlGetEnforcedPowerLimit, typeof(WindowsNvmlGetPowerLimitDelegate));
+
         IntPtr nvmlGetPcieThroughput = PInvoke.GetProcAddress(_windowsDll, "nvmlDeviceGetPcieThroughput");
         if (nvmlGetPcieThroughput != IntPtr.Zero)
             _windowsNvmlDeviceGetPcieThroughputDelegate = Marshal.GetDelegateForFunctionPointer<WindowsNvmlDeviceGetPcieThroughputDelegate>(nvmlGetPcieThroughput);
@@ -358,6 +363,31 @@ internal static class NvidiaML
         return null;
     }
 
+    public static uint? NvmlDeviceGetEnforcedPowerLimit(NvmlDevice nvmlDevice)
+    {
+        if (IsAvailable)
+        {
+            uint limit;
+            if (Software.OperatingSystem.IsUnix)
+            {
+                if (nvmlDeviceGetEnforcedPowerLimit(nvmlDevice, out limit) == NvmlReturn.Success)
+                    return limit;
+            }
+            else
+            {
+                try
+                {
+                    if (_windowsNvmlDeviceGetEnforcedPowerLimit != null &&
+                        _windowsNvmlDeviceGetEnforcedPowerLimit(nvmlDevice, out limit) == NvmlReturn.Success)
+                        return limit;
+                }
+                catch { }
+            }
+        }
+
+        return null;
+    }
+
     public static uint? NvmlDeviceGetPcieThroughput(NvmlDevice nvmlDevice, NvmlPcieUtilCounter counter)
     {
         if (IsAvailable)
@@ -429,6 +459,9 @@ internal static class NvidiaML
     [DllImport(LinuxDllName, EntryPoint = "nvmlDeviceGetPowerUsage", ExactSpelling = true)]
     private static extern NvmlReturn nvmlDeviceGetPowerUsage(NvmlDevice device, out int power);
 
+    [DllImport(LinuxDllName, EntryPoint = "nvmlDeviceGetEnforcedPowerLimit", ExactSpelling = true)]
+    private static extern NvmlReturn nvmlDeviceGetEnforcedPowerLimit(NvmlDevice device, out uint limit);
+
     [DllImport(LinuxDllName, EntryPoint = "nvmlDeviceGetPcieThroughput", ExactSpelling = true)]
     private static extern NvmlReturn nvmlDeviceGetPcieThroughput(NvmlDevice device, NvmlPcieUtilCounter counter, out uint value);
 
@@ -442,6 +475,8 @@ internal static class NvidiaML
     private delegate NvmlReturn WindowsNvmlGetHandleByPciBusIdDelegate([MarshalAs(UnmanagedType.LPStr)] string pciBusId, out NvmlDevice device);
 
     private delegate NvmlReturn WindowsNvmlGetPowerUsageDelegate(NvmlDevice device, out int power);
+
+    private delegate NvmlReturn WindowsNvmlGetPowerLimitDelegate(NvmlDevice device, out uint limit);
 
     private delegate NvmlReturn WindowsNvmlDeviceGetPcieThroughputDelegate(NvmlDevice device, NvmlPcieUtilCounter counter, out uint value);
 
