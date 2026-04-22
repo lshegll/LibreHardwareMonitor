@@ -137,6 +137,9 @@ public enum Model
     TUF_GAMING_B450_PLUS_II,
     TUF_GAMING_B850M_PLUS_II,
 
+    // ASUS Laptops (ATKACPI fan monitoring)
+    ROG_ZEPHYRUS_G14_GA402XZ,
+
     //BIOSTAR
     B660GTN,
     X670E_Valkyrie,
